@@ -56,96 +56,120 @@ function validateGameData($data, $isUpdate = false) {
     return $errors;
 }
 
-switch ($method) {
-    case 'GET':
-        // Check if requesting stats
-        if (isset($_GET['action']) && $_GET['action'] === 'stats') {
-            $stmt = $pdo->query("
-                SELECT 
-                    COUNT(*) as total_games,
-                    SUM(hours_played) as total_hours,
-                    AVG(hours_played) as avg_hours,
-                    AVG(rating) as avg_rating,
-                    SUM(price) as total_value
-                FROM games
+try {
+    switch ($method) {
+        case 'GET':
+            // Debug endpoint to see raw data
+            if (isset($_GET['debug']) && $_GET['debug'] === 'raw') {
+                $stmt = $pdo->query("SELECT id, title, platform, genre FROM games LIMIT 10");
+                $games = $stmt->fetchAll();
+                echo json_encode([
+                    'debug' => 'raw data from database',
+                    'count' => count($games),
+                    'games' => $games
+                ]);
+                break;
+            }
+            
+            // Check if requesting stats
+            if (isset($_GET['action']) && $_GET['action'] === 'stats') {
+                $stmt = $pdo->query("
+                    SELECT 
+                        COUNT(*) as total_games,
+                        SUM(hours_played) as total_hours,
+                        AVG(hours_played) as avg_hours,
+                        AVG(rating) as avg_rating,
+                        SUM(price) as total_value
+                    FROM games
+                ");
+                $stats = $stmt->fetch();
+                echo json_encode($stats);
+                break;
+            }
+            
+            // Get all games with pagination, filtering, and sorting
+            $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+            $pageSize = isset($_GET['pageSize']) ? (int)$_GET['pageSize'] : 10;
+            $offset = ($page - 1) * $pageSize;
+            
+            // Build WHERE clause for filtering
+            $whereConditions = [];
+            $params = [];
+            
+            // Debug logging
+            error_log("Search param received: " . ($_GET['search'] ?? 'NONE'));
+            error_log("Page: " . $page . ", PageSize: " . $pageSize);
+            
+            if (!empty($_GET['search'])) {
+                $searchTerm = '%' . $_GET['search'] . '%';
+                $whereConditions[] = "(LOWER(title) LIKE LOWER(:search1) OR LOWER(COALESCE(genre, '')) LIKE LOWER(:search2) OR LOWER(platform) LIKE LOWER(:search3))";
+                $params[':search1'] = $searchTerm;
+                $params[':search2'] = $searchTerm;
+                $params[':search3'] = $searchTerm;
+                error_log("Search query built with: " . $searchTerm);
+            }
+            
+            if (!empty($_GET['platform'])) {
+                $whereConditions[] = "platform = :platform";
+                $params[':platform'] = $_GET['platform'];
+            }
+            
+            if (!empty($_GET['status'])) {
+                $whereConditions[] = "status = :status";
+                $params[':status'] = $_GET['status'];
+            }
+            
+            if (!empty($_GET['genre'])) {
+                $whereConditions[] = "COALESCE(genre, '') LIKE :genre";
+                $params[':genre'] = '%' . $_GET['genre'] . '%';
+            }
+            
+            $whereClause = !empty($whereConditions) ? 'WHERE ' . implode(' AND ', $whereConditions) : '';
+            
+            // Build ORDER BY clause for sorting
+            $sortBy = $_GET['sortBy'] ?? 'id';
+            $sortOrder = isset($_GET['sortOrder']) && strtoupper($_GET['sortOrder']) === 'DESC' ? 'DESC' : 'ASC';
+            
+            $allowedSortColumns = ['id', 'title', 'platform', 'genre', 'rating', 'price', 'status', 'hours_played', 'created_at'];
+            if (!in_array($sortBy, $allowedSortColumns)) {
+                $sortBy = 'id';
+            }
+            
+            $orderClause = "ORDER BY $sortBy $sortOrder";
+            
+            // Get total count for pagination
+            $countStmt = $pdo->prepare("SELECT COUNT(*) as total FROM games $whereClause");
+            $countStmt->execute($params);
+            $totalGames = $countStmt->fetch()['total'];
+            
+            // Get paginated, filtered, sorted results
+            $stmt = $pdo->prepare("
+                SELECT * FROM games 
+                $whereClause 
+                $orderClause 
+                LIMIT :limit OFFSET :offset
             ");
-            $stats = $stmt->fetch();
-            echo json_encode($stats);
+            
+            foreach ($params as $key => $value) {
+                $stmt->bindValue($key, $value);
+            }
+            $stmt->bindValue(':limit', $pageSize, PDO::PARAM_INT);
+            $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+            
+            $stmt->execute();
+            $games = $stmt->fetchAll();
+            
+            error_log("Query returned " . count($games) . " games out of " . $totalGames . " total");
+            error_log("WHERE clause: " . $whereClause);
+            
+            echo json_encode([
+                'games' => $games,
+                'total' => $totalGames,
+                'page' => $page,
+                'pageSize' => $pageSize,
+                'totalPages' => ceil($totalGames / $pageSize)
+            ]);
             break;
-        }
-        
-        // Get all games with pagination, filtering, and sorting
-        $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-        $pageSize = isset($_GET['pageSize']) ? (int)$_GET['pageSize'] : 10;
-        $offset = ($page - 1) * $pageSize;
-        
-        // Build WHERE clause for filtering
-        $whereConditions = [];
-        $params = [];
-        
-        if (!empty($_GET['search'])) {
-            $whereConditions[] = "(title LIKE :search OR genre LIKE :search OR platform LIKE :search)";
-            $params[':search'] = '%' . $_GET['search'] . '%';
-        }
-        
-        if (!empty($_GET['platform'])) {
-            $whereConditions[] = "platform = :platform";
-            $params[':platform'] = $_GET['platform'];
-        }
-        
-        if (!empty($_GET['status'])) {
-            $whereConditions[] = "status = :status";
-            $params[':status'] = $_GET['status'];
-        }
-        
-        if (!empty($_GET['genre'])) {
-            $whereConditions[] = "genre LIKE :genre";
-            $params[':genre'] = '%' . $_GET['genre'] . '%';
-        }
-        
-        $whereClause = !empty($whereConditions) ? 'WHERE ' . implode(' AND ', $whereConditions) : '';
-        
-        // Build ORDER BY clause for sorting
-        $sortBy = $_GET['sortBy'] ?? 'id';
-        $sortOrder = isset($_GET['sortOrder']) && strtoupper($_GET['sortOrder']) === 'DESC' ? 'DESC' : 'ASC';
-        
-        $allowedSortColumns = ['id', 'title', 'platform', 'genre', 'rating', 'price', 'status', 'hours_played', 'created_at'];
-        if (!in_array($sortBy, $allowedSortColumns)) {
-            $sortBy = 'id';
-        }
-        
-        $orderClause = "ORDER BY $sortBy $sortOrder";
-        
-        // Get total count for pagination
-        $countStmt = $pdo->prepare("SELECT COUNT(*) as total FROM games $whereClause");
-        $countStmt->execute($params);
-        $totalGames = $countStmt->fetch()['total'];
-        
-        // Get paginated, filtered, sorted results
-        $stmt = $pdo->prepare("
-            SELECT * FROM games 
-            $whereClause 
-            $orderClause 
-            LIMIT :limit OFFSET :offset
-        ");
-        
-        foreach ($params as $key => $value) {
-            $stmt->bindValue($key, $value);
-        }
-        $stmt->bindValue(':limit', $pageSize, PDO::PARAM_INT);
-        $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
-        
-        $stmt->execute();
-        $games = $stmt->fetchAll();
-        
-        echo json_encode([
-            'games' => $games,
-            'total' => $totalGames,
-            'page' => $page,
-            'pageSize' => $pageSize,
-            'totalPages' => ceil($totalGames / $pageSize)
-        ]);
-        break;
 
     case 'POST':
         $errors = validateGameData($input);
@@ -233,5 +257,19 @@ switch ($method) {
         http_response_code(405);
         echo json_encode(["error" => "Method not allowed"]);
         break;
+    }
+} catch (PDOException $e) {
+    http_response_code(500);
+    echo json_encode([
+        "error" => "Database error",
+        "details" => $e->getMessage(),
+        "query" => isset($_GET['search']) ? "Search: " . $_GET['search'] : "No search query"
+    ]);
+} catch (Exception $e) {
+    http_response_code(500);
+    echo json_encode([
+        "error" => "Server error",
+        "details" => $e->getMessage()
+    ]);
 }
 ?>

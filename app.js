@@ -3,6 +3,9 @@ const API_URL = window.location.hostname === 'localhost'
     ? 'http://localhost/Solo-Project-3-Production-Collection-Manager/api.php' 
     : 'https://tian-game-vault.com/api.php';
 
+// Debug: Log which API URL is being used
+console.log('Using API URL:', API_URL, '(hostname:', window.location.hostname + ')');
+
 const gameForm = document.getElementById('game-form');
 let allGames = [];
 let currentPage = 1;
@@ -43,8 +46,47 @@ async function loadGames() {
         if (currentGenre) params.append('genre', currentGenre);
         if (currentStatus) params.append('status', currentStatus);
         
-        const response = await fetch(`${API_URL}?${params}`);
+        const fullURL = `${API_URL}?${params}`;
+        console.log('🔍 Fetching games with:', {
+            search: currentSearch,
+            platform: currentPlatform,
+            genre: currentGenre,
+            status: currentStatus,
+            url: fullURL
+        });
+        
+        const response = await fetch(fullURL);
+        
+        // Check if the response is OK
+        if (!response.ok) {
+            // Try to get error details from JSON response
+            let errorDetails;
+            try {
+                errorDetails = await response.json();
+            } catch (e) {
+                errorDetails = null;
+            }
+            
+            if (errorDetails && errorDetails.error) {
+                throw new Error(`${errorDetails.error}: ${errorDetails.details || ''}`);
+            } else {
+                throw new Error(`Server returned ${response.status}: ${response.statusText}`);
+            }
+        }
+        
         const data = await response.json();
+        
+        // Validate response data
+        if (!data || typeof data !== 'object') {
+            throw new Error('Invalid response format from server');
+        }
+        
+        console.log('📦 API Response:', {
+            gamesCount: data.games?.length || 0,
+            total: data.total,
+            page: data.page,
+            totalPages: data.totalPages
+        });
         
         allGames = data.games || [];
         totalGames = data.total || 0;
@@ -54,7 +96,20 @@ async function loadGames() {
         updateStats();
     } catch (error) {
         console.error("Error loading games:", error);
-        alert('Failed to load games. Please check your connection.');
+        
+        // More specific error messages
+        let errorMsg = error.message;
+        if (error instanceof TypeError && error.message.includes('fetch')) {
+            errorMsg = 'Cannot connect to server. Check your internet connection or server status.';
+        }
+        
+        const tbody = document.getElementById('game-list-body');
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:40px; color:#e74c3c;">
+            <strong>⚠️ Error Loading Games</strong><br>
+            ${errorMsg}<br>
+            <small style="color:#666; display:block; margin-top:10px;">API: ${API_URL}</small>
+            <button onclick="loadGames()" class="btn-primary" style="margin-top:15px;">🔄 Retry</button>
+        </td></tr>`;
     }
 }
 
@@ -134,6 +189,7 @@ function changePageSize(newSize) {
 // Search and Filter
 function searchGames() {
     currentSearch = document.getElementById('search-input')?.value || '';
+    console.log('🔎 Search triggered with term:', currentSearch);
     currentPage = 1;
     loadGames();
 }
