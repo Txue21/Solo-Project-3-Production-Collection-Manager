@@ -84,7 +84,7 @@ function renderTable() {
             <td>${escapeHtml(genreDisplay)}</td>
             <td>${ratingDisplay}</td>
             <td>${priceDisplay}</td>
-            <td>${game.hours_played}h</td>
+            <td>${game.hours_played}</td>
             <td><span class="status-badge status-${game.status.replace(' ', '-').toLowerCase()}">${escapeHtml(game.status)}</span></td>
             <td>
                 <button class="btn-edit" onclick="editGame(${game.id})">Edit</button>

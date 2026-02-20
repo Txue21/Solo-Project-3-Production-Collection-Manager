@@ -99,8 +99,8 @@ switch ($method) {
         }
         
         if (!empty($_GET['genre'])) {
-            $whereConditions[] = "genre = :genre";
-            $params[':genre'] = $_GET['genre'];
+            $whereConditions[] = "genre LIKE :genre";
+            $params[':genre'] = '%' . $_GET['genre'] . '%';
         }
         
         $whereClause = !empty($whereConditions) ? 'WHERE ' . implode(' AND ', $whereConditions) : '';
