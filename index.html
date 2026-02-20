@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GameVault | Cloud Collection Manager</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header>
+        <h1>🎮 GameVault</h1>
+        <nav>
+            <button onclick="showView('list-view')">View Library</button>
+            <button onclick="showView('form-view')">Add New Game</button>
+            <button onclick="showView('stats-view')">Statistics</button>
+        </nav>
+    </header>
+
+    <main id="app-container">
+        
+        <section id="list-view" class="view">
+            <h2>My Game Collection</h2>
+            
+            <!-- Search and Filter Controls -->
+            <div class="controls-panel">
+                <div class="search-box">
+                    <input type="text" id="search-input" placeholder="Search games by title, genre, or platform..." onkeyup="if(event.key==='Enter') searchGames()">
+                    <button onclick="searchGames()">🔍 Search</button>
+                </div>
+                
+                <div class="filter-controls">
+                    <select id="filter-platform" onchange="filterByPlatform(this.value)">
+                        <option value="">All Platforms</option>
+                        <option value="PC">PC</option>
+                        <option value="PS5">PS5</option>
+                        <option value="PS4">PS4</option>
+                        <option value="Xbox">Xbox</option>
+                        <option value="Switch">Switch</option>
+                        <option value="Mobile">Mobile</option>
+                    </select>
+                    
+                    <select id="filter-genre" onchange="filterByGenre(this.value)">
+                        <option value="">All Genres</option>
+                        <option value="Action">Action</option>
+                        <option value="RPG">RPG</option>
+                        <option value="MMORPG">MMORPG</option>
+                        <option value="Souls-like">Souls-like</option>
+                        <option value="Adventure">Adventure</option>
+                        <option value="Simulation">Simulation</option>
+                        <option value="Strategy">Strategy</option>
+                    </select>
+                    
+                    <select id="filter-status" onchange="filterByStatus(this.value)">
+                        <option value="">All Status</option>
+                        <option value="Backlog">Backlog</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Completed">Completed</option>
+                    </select>
+                    
+                    <button onclick="clearFilters()" class="btn-secondary">Clear Filters</button>
+                </div>
+            </div>
+            
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:60px;">Cover</th>
+                            <th onclick="sortGames('title')" style="cursor:pointer;">Title ↕</th>
+                            <th onclick="sortGames('platform')" style="cursor:pointer;">Platform ↕</th>
+                            <th onclick="sortGames('genre')" style="cursor:pointer;">Genre ↕</th>
+                            <th onclick="sortGames('rating')" style="cursor:pointer;">Rating ↕</th>
+                            <th onclick="sortGames('price')" style="cursor:pointer;">Price ↕</th>
+                            <th onclick="sortGames('hours_played')" style="cursor:pointer;">Hours ↕</th>
+                            <th onclick="sortGames('status')" style="cursor:pointer;">Status ↕</th>
+                            <th style="min-width:140px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="game-list-body">
+                        <tr><td colspan="9" style="text-align:center;padding:40px;">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="pagination">
+                <div class="page-size-control">
+                    <label>Items per page:</label>
+                    <select id="page-size-select" onchange="changePageSize(this.value)">
+                        <option value="5">5</option>
+                        <option value="10" selected>10</option>
+                        <option value="20">20</option>
+                        <option value="50">50</option>
+                    </select>
+                </div>
+                
+                <div class="page-controls">
+                    <button onclick="prevPage()">← Previous</button>
+                    <span id="page-info">Page 1</span>
+                    <button onclick="nextPage()">Next →</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="form-view" class="view" style="display:none;">
+            <h2 id="form-title">Add New Game</h2>
+            <form id="game-form">
+                <input type="hidden" id="game-id">
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Game Title: *</label>
+                        <input type="text" id="title" required placeholder="Enter game title">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Platform: *</label>
+                        <select id="platform" required>
+                            <option value="">Select Platform</option>
+                            <option value="PC">PC</option>
+                            <option value="PS5">PlayStation 5</option>
+                            <option value="PS4">PlayStation 4</option>
+                            <option value="Xbox">Xbox</option>
+                            <option value="Switch">Nintendo Switch</option>
+                            <option value="Mobile">Mobile</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Genre:</label>
+                        <input type="text" id="genre" placeholder="e.g., Action RPG, MMORPG">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Release Date:</label>
+                        <input type="date" id="release_date">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Rating (0-10):</label>
+                        <input type="number" id="rating" min="0" max="10" step="0.1" placeholder="0.0">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Price ($):</label>
+                        <input type="number" id="price" min="0" step="0.01" placeholder="0.00">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Hours Played: *</label>
+                        <input type="number" id="hours" min="0" required placeholder="0">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Status: *</label>
+                        <select id="status" required>
+                            <option value="">Select Status</option>
+                            <option value="Backlog">Backlog</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Completed">Completed</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Cover Image URL:</label>
+                    <input type="url" id="image_url" placeholder="https://example.com/cover.jpg">
+                </div>
+
+                <div class="form-group">
+                    <label>Notes:</label>
+                    <textarea id="notes" rows="3" placeholder="Your thoughts about this game..."></textarea>
+                </div>
+
+                <div class="form-buttons">
+                    <button type="submit" class="save-btn">💾 Save Game</button>
+                    <button type="button" class="cancel-btn" onclick="showView('list-view')">Cancel</button>
+                </div>
+            </form>
+        </section>
+
+        <section id="stats-view" class="view" style="display:none;">
+            <h2>📊 Library Statistics</h2>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>Total Games</h3>
+                    <p id="stat-total-count" class="stat-value">0</p>
+                    <small>In entire collection</small>
+                </div>
+                <div class="stat-card">
+                    <h3>Total Hours Played</h3>
+                    <p id="stat-total-hours" class="stat-value">0</p>
+                    <small>Across all games</small>
+                </div>
+                <div class="stat-card">
+                    <h3>Average Playtime</h3>
+                    <p id="stat-avg-hours" class="stat-value">0</p>
+                    <small>Hours per game</small>
+                </div>
+                <div class="stat-card">
+                    <h3>Average Rating</h3>
+                    <p id="stat-avg-rating" class="stat-value">N/A</p>
+                    <small>Out of 10</small>
+                </div>
+                <div class="stat-card">
+                    <h3>Collection Value</h3>
+                    <p id="stat-total-value" class="stat-value">$0.00</p>
+                    <small>Total investment</small>
+                </div>
+                <div class="stat-card">
+                    <h3>Current Page Size</h3>
+                    <p id="stat-page-size" class="stat-value">10</p>
+                    <small>Items per page</small>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>

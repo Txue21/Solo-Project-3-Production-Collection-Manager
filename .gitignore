@@ -1,0 +1,8 @@
+.DS_Store
+error_log
+php_errors.log
+*.swp
+db_config.php
+.env
+*.sql.backup
+test_db.php
